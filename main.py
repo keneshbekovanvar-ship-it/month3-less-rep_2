@@ -1,88 +1,120 @@
 from db import main_db
-import flet as ft 
+import flet as ft
 
 
 def main(page: ft.Page):
     page.theme_mode = ft.ThemeMode.LIGHT
+    page.title = "ToDo App"
 
-    task_list = ft.Column(spacing=25)
+    task_list = ft.Column(spacing=15)
 
-    def view_tasks(task_id, task_text):
+   
+    def view_task(task_id, task_text, done):
+        done_checkbox = ft.Checkbox(value=bool(done))
+
         task_field = ft.TextField(
-            read_only=True,
             value=task_text,
+            read_only=True,
             expand=True
         )
+
+        def toggle_done(e):
+            main_db.mark_done(task_id, int(e.control.value))
+
+        done_checkbox.on_change = toggle_done
 
         def enable_edit(_):
             task_field.read_only = not task_field.read_only
             page.update()
 
-        edit_button = ft.IconButton(
-            icon=ft.Icons.EDIT,
-            on_click=enable_edit
-        )
-
         def save_task(_):
-            main_db.update_task(task_id=task_id, new_task=task_field.value)
+            main_db.update_task(task_id, task_field.value)
             task_field.read_only = True
             page.update()
 
-        save_button = ft.IconButton(
-            icon=ft.Icons.SAVE,
-            on_click=save_task
-        )
-
-       
         def delete_task_ui(_):
             main_db.delete_task(task_id)
             task_list.controls.remove(task_row)
             page.update()
 
+        edit_button = ft.IconButton(icon=ft.Icons.EDIT)
+        save_button = ft.IconButton(icon=ft.Icons.SAVE)
         delete_button = ft.IconButton(
             icon=ft.Icons.DELETE,
-            icon_color=ft.Colors.RED,
-            on_click=delete_task_ui
+            icon_color=ft.Colors.RED
         )
 
-        task_row = ft.Row([
-            task_field,
-            edit_button,
-            save_button,
-            delete_button
-        ])
+        edit_button.on_click = enable_edit
+        save_button.on_click = save_task
+        delete_button.on_click = delete_task_ui
+
+        task_row = ft.Row(
+            [
+                done_checkbox,
+                task_field,
+                edit_button,
+                save_button,
+                delete_button
+            ],
+            alignment=ft.MainAxisAlignment.START
+        )
 
         return task_row
 
-    def add_task_db(_):
-        if task_input.value:
+    
+    def add_task_ui(_):
+        if task_input.value.strip():
             task_text = task_input.value
-            new_task_id = main_db.add_task(task=task_text)
+            task_id = main_db.add_task(task_text)
 
             task_list.controls.append(
-                view_tasks(task_id=new_task_id, task_text=task_text)
+                view_task(task_id, task_text, 0)
             )
 
             task_input.value = ""
             page.update()
 
+   
+    def clear_done(_):
+        main_db.clear_done_tasks()
+        task_list.controls.clear()
+        load_tasks()
+
+    
+    def load_tasks():
+        for task_id, task_text, done in main_db.get_tasks():
+            task_list.controls.append(
+                view_task(task_id, task_text, done)
+            )
+        page.update()
+
+    
     task_input = ft.TextField(
-        label='Введите задание:',
+        label="Введите задание",
         expand=True,
-        on_submit=add_task_db
+        on_submit=add_task_ui
     )
 
-    task_add_button = ft.IconButton(
+    add_button = ft.IconButton(
         icon=ft.Icons.ADD,
-        on_click=add_task_db
+        on_click=add_task_ui
     )
 
-    input_row = ft.Row([task_input, task_add_button])
+    clear_button = ft.Button(
+        content=ft.Text("Очистить выполненные"),
+    on_click=clear_done
+    )
 
-    page.add(input_row, task_list)
-    page.update()   
+
+    page.add(
+        ft.Row([task_input, add_button]),
+        clear_button,
+        task_list
+    )
+
+    load_tasks()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main_db.init_db()
-    ft.run(main)
+    ft.app(main)
