@@ -1,120 +1,61 @@
-from db import main_db
 import flet as ft
-
+from config import APP_TITLE
+from db.main_db import init_db, add_item, get_items, update_item
 
 def main(page: ft.Page):
+    page.title = APP_TITLE
     page.theme_mode = ft.ThemeMode.LIGHT
-    page.title = "ToDo App"
 
-    task_list = ft.Column(spacing=15)
+    init_db()
 
-   
-    def view_task(task_id, task_text, done):
-        done_checkbox = ft.Checkbox(value=bool(done))
+    items_column = ft.Column()
+    filter_value = "all"
 
-        task_field = ft.TextField(
-            value=task_text,
-            read_only=True,
-            expand=True
-        )
-
-        def toggle_done(e):
-            main_db.mark_done(task_id, int(e.control.value))
-
-        done_checkbox.on_change = toggle_done
-
-        def enable_edit(_):
-            task_field.read_only = not task_field.read_only
-            page.update()
-
-        def save_task(_):
-            main_db.update_task(task_id, task_field.value)
-            task_field.read_only = True
-            page.update()
-
-        def delete_task_ui(_):
-            main_db.delete_task(task_id)
-            task_list.controls.remove(task_row)
-            page.update()
-
-        edit_button = ft.IconButton(icon=ft.Icons.EDIT)
-        save_button = ft.IconButton(icon=ft.Icons.SAVE)
-        delete_button = ft.IconButton(
-            icon=ft.Icons.DELETE,
-            icon_color=ft.Colors.RED
-        )
-
-        edit_button.on_click = enable_edit
-        save_button.on_click = save_task
-        delete_button.on_click = delete_task_ui
-
-        task_row = ft.Row(
-            [
-                done_checkbox,
-                task_field,
-                edit_button,
-                save_button,
-                delete_button
-            ],
-            alignment=ft.MainAxisAlignment.START
-        )
-
-        return task_row
-
-    
-    def add_task_ui(_):
-        if task_input.value.strip():
-            task_text = task_input.value
-            task_id = main_db.add_task(task_text)
-
-            task_list.controls.append(
-                view_task(task_id, task_text, 0)
+    def load_items():
+        items_column.controls.clear()
+        for item_id, name, bought in get_items(filter_value):
+            checkbox = ft.Checkbox(
+                label=name,
+                value=bool(bought),
+                on_change=lambda e, id=item_id: toggle_item(e, id)
             )
-
-            task_input.value = ""
-            page.update()
-
-   
-    def clear_done(_):
-        main_db.clear_done_tasks()
-        task_list.controls.clear()
-        load_tasks()
-
-    
-    def load_tasks():
-        for task_id, task_text, done in main_db.get_tasks():
-            task_list.controls.append(
-                view_task(task_id, task_text, done)
-            )
+            items_column.controls.append(checkbox)
         page.update()
 
-    
-    task_input = ft.TextField(
-        label="Введите задание",
-        expand=True,
-        on_submit=add_task_ui
-    )
+    def toggle_item(e, item_id):
+        update_item(item_id, int(e.control.value))
+        load_items()
 
-    add_button = ft.IconButton(
-        icon=ft.Icons.ADD,
-        on_click=add_task_ui
-    )
+    def add_new_item(e):
+        if item_input.value.strip():
+            add_item(item_input.value.strip())
+            item_input.value = ""
+            load_items()
 
-    clear_button = ft.Button(
-        content=ft.Text("Очистить выполненные"),
-    on_click=clear_done
-    )
+    def change_filter(e):
+        nonlocal filter_value
+        filter_value = e.control.value
+        load_items()
 
+    item_input = ft.TextField(label="Новый товар", expand=True)
+    add_button = ft.ElevatedButton("ADD", on_click=add_new_item)
+
+    filter_dropdown = ft.Dropdown(
+        value="all",
+        options=[
+            ft.dropdown.Option("all", "Все"),
+            ft.dropdown.Option("bought", "Купленные"),
+            ft.dropdown.Option("not_bought", "Некупленные"),
+        ],
+    )
+    filter_dropdown.on_change = change_filter
 
     page.add(
-        ft.Row([task_input, add_button]),
-        clear_button,
-        task_list
+        ft.Row([item_input, add_button]),
+        filter_dropdown,
+        items_column
     )
 
-    load_tasks()
+    load_items()
 
-
-if __name__ == "__main__":
-    main_db.init_db()
-    ft.app(main)
+ft.app(target=main)

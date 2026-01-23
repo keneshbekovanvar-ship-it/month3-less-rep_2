@@ -1,55 +1,28 @@
-from config import path_db
-from db import queries
 import sqlite3
+from config import DB_NAME
+from db.queries import *
+
+def get_connection():
+    return sqlite3.connect(DB_NAME)
 
 def init_db():
-    conn = sqlite3.connect(path_db)
-    cursor = conn.cursor()
-    cursor.execute(queries.task_table)
-    conn.commit()
-    conn.close()
+    with get_connection() as conn:
+        conn.execute(CREATE_TABLE)
 
-def add_task(task):
-    conn = sqlite3.connect(path_db)
-    cursor = conn.cursor()
-    cursor.execute(queries.insert_task, (task, 0))
-    conn.commit()
-    task_id = cursor.lastrowid
-    conn.close()
-    return task_id
+def add_item(name):
+    with get_connection() as conn:
+        conn.execute(INSERT_ITEM, (name,))
+        conn.commit()
 
-def update_task(task_id, new_task):
-    conn = sqlite3.connect(path_db)
-    cursor = conn.cursor()
-    cursor.execute(queries.update_task, (new_task, task_id))
-    conn.commit()
-    conn.close()
+def get_items(filter_type="all"):
+    with get_connection() as conn:
+        if filter_type == "bought":
+            return conn.execute(SELECT_BOUGHT).fetchall()
+        elif filter_type == "not_bought":
+            return conn.execute(SELECT_NOT_BOUGHT).fetchall()
+        return conn.execute(SELECT_ALL).fetchall()
 
-def delete_task(task_id):
-    conn = sqlite3.connect(path_db)
-    cursor = conn.cursor()
-    cursor.execute(queries.delete_task, (task_id,))
-    conn.commit()
-    conn.close()
-
-def mark_done(task_id, done):
-    conn = sqlite3.connect(path_db)
-    cursor = conn.cursor()
-    cursor.execute("UPDATE tasks SET done = ? WHERE id = ?", (done, task_id))
-    conn.commit()
-    conn.close()
-
-def clear_done_tasks():
-    conn = sqlite3.connect(path_db)
-    cursor = conn.cursor()
-    cursor.execute("DELETE FROM tasks WHERE done = 1")
-    conn.commit()
-    conn.close()
-
-def get_tasks():
-    conn = sqlite3.connect(path_db)
-    cursor = conn.cursor()
-    cursor.execute(queries.select_task)
-    tasks = cursor.fetchall()
-    conn.close()
-    return tasks
+def update_item(item_id, status):
+    with get_connection() as conn:
+        conn.execute(UPDATE_STATUS, (status, item_id))
+        conn.commit()

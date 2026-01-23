@@ -1,22 +1,15 @@
-# C-R-U-D
-# C-Create, R-Read, U-Update, D-Delete
-
-task_table = """
-CREATE TABLE IF NOT EXISTS tasks (
+CREATE_TABLE = """
+CREATE TABLE IF NOT EXISTS items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    task TEXT NOT NULL,
-    done INTEGER DEFAULT 0
-)
+    name TEXT NOT NULL,
+    bought INTEGER DEFAULT 0
+);
 """
 
-# Create - Создание записи
-insert_task = 'INSERT INTO tasks (task, done) VALUES (?, ?)'
+INSERT_ITEM = "INSERT INTO items (name) VALUES (?);"
 
-# Read - Просмотр записи
-select_task = 'SELECT id, task, done FROM tasks'
+SELECT_ALL = "SELECT id, name, bought FROM items;"
+SELECT_BOUGHT = "SELECT id, name, bought FROM items WHERE bought = 1;"
+SELECT_NOT_BOUGHT = "SELECT id, name, bought FROM items WHERE bought = 0;"
 
-# Update - Обновление записи
-update_task ='UPDATE tasks SET task = ? WHERE id = ?'
-
-# Delete - Удаление записи
-delete_task = 'DELETE FROM tasks WHERE id = ?'
+UPDATE_STATUS = "UPDATE items SET bought = ? WHERE id = ?;"
